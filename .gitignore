@@ -1,0 +1,51 @@
+# dependencies
+node_modules/
+.pnpm-store/
+.npm/
+.yarn/
+
+# build output
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# env / secrets
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ide / os
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# prisma
+apps/api/prisma/dev.db
+apps/api/prisma/migrations/dev*
+
+# docker
+.docker/
+
+# next-auth
+.next-auth/

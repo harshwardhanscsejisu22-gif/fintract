@@ -1,0 +1,283 @@
+// ForesightX – PostgreSQL schema
+// Forecast Intelligence Platform (virtual points only — no real money).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------- Users & Auth ----------------------------
+
+enum Role {
+  USER
+  MOD
+  ADMIN
+}
+
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  username        String   @unique
+  passwordHash    String?
+  avatarUrl       String?
+  role            Role     @default(USER)
+  banned          Boolean  @default(false)
+  forecastPoints  Float    @default(10000)
+  reputation      Float    @default(1000)
+  emailVerified   Boolean  @default(false)
+  bio             String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  trades         Trade[]
+  positions      Position[]
+  comments       Comment[]
+  marketsCreated Market[]       @relation("MarketCreator")
+  notifications  Notification[]
+  otps           OtpCode[]
+  adminLogs      AdminLog[]
+  reactions      Reaction[]
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String
+  codeHash  String
+  purpose   String   @default("login") // "login" | "verify" | "reset"
+  expiresAt DateTime
+  consumed  Boolean  @default(false)
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([email, purpose])
+}
+
+// --------------------------- Markets ---------------------------------
+
+model Category {
+  id      String   @id @default(cuid())
+  slug    String   @unique
+  name    String
+  emoji   String?
+  color   String?
+  markets Market[]
+}
+
+enum MarketStatus {
+  PENDING
+  ACTIVE
+  CLOSED
+  RESOLVED
+  REJECTED
+}
+
+enum Outcome {
+  YES
+  NO
+  INVALID
+}
+
+model Market {
+  id                 String       @id @default(cuid())
+  title              String
+  description        String
+  resolutionCriteria String
+  resolutionSource   String?
+  resolutionKeywords String[]     @default([])
+  tags               String[]     @default([])
+  category           Category     @relation(fields: [categoryId], references: [id])
+  categoryId         String
+  status             MarketStatus @default(PENDING)
+  outcome            Outcome?
+  expiresAt          DateTime
+  resolvedAt         DateTime?
+  createdById        String
+  createdBy          User         @relation("MarketCreator", fields: [createdById], references: [id])
+
+  // CPMM AMM state (binary outcome tokens). probability_yes = noShares / (yesShares + noShares)
+  yesShares  Float @default(1000)
+  noShares   Float @default(1000)
+  liquidity  Float @default(1000)
+  volume     Float @default(0)
+
+  aiConfidence Float?
+  featured     Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  trades     Trade[]
+  positions  Position[]
+  comments   Comment[]
+  priceTicks PriceTick[]
+  aiInsights AiInsight[]
+
+  @@index([status])
+  @@index([categoryId])
+  @@index([expiresAt])
+  @@index([featured])
+}
+
+enum Side {
+  YES
+  NO
+}
+
+enum TradeAction {
+  BUY
+  SELL
+}
+
+model Trade {
+  id          String      @id @default(cuid())
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  market      Market      @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  marketId    String
+  side        Side
+  action      TradeAction
+  shares      Float
+  cost        Float
+  priceBefore Float
+  priceAfter  Float
+  realizedPnL Float       @default(0)
+  createdAt   DateTime    @default(now())
+
+  @@index([userId, createdAt])
+  @@index([marketId, createdAt])
+}
+
+model Position {
+  id            String   @id @default(cuid())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId        String
+  market        Market   @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  marketId      String
+  yesShares     Float    @default(0)
+  noShares      Float    @default(0)
+  costBasisYes  Float    @default(0)
+  costBasisNo   Float    @default(0)
+  realizedPnL   Float    @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([userId, marketId])
+  @@index([userId])
+  @@index([marketId])
+}
+
+model PriceTick {
+  id        String   @id @default(cuid())
+  market    Market   @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  marketId  String
+  yesPrice  Float
+  noPrice   Float
+  volume    Float    @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([marketId, createdAt])
+}
+
+// --------------------------- Comments / Reactions ---------------------
+
+model Comment {
+  id        String     @id @default(cuid())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  market    Market     @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  marketId  String
+  body      String
+  parentId  String?
+  parent    Comment?   @relation("CommentReplies", fields: [parentId], references: [id])
+  replies   Comment[]  @relation("CommentReplies")
+  reactions Reaction[]
+  flagged   Boolean    @default(false)
+  createdAt DateTime   @default(now())
+
+  @@index([marketId, createdAt])
+}
+
+model Reaction {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  commentId String
+  kind      String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, commentId, kind])
+}
+
+// --------------------------- Notifications ----------------------------
+
+enum NotificationType {
+  MARKET_RESOLVED
+  TRADE_EXECUTED
+  MARKET_APPROVED
+  MARKET_REJECTED
+  TRENDING
+  AI_INSIGHT
+  SYSTEM
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  read      Boolean          @default(false)
+  meta      Json?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, read, createdAt])
+}
+
+// --------------------------- AI / Speech ------------------------------
+
+model AiInsight {
+  id         String   @id @default(cuid())
+  market     Market?  @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  marketId   String?
+  kind       String
+  summary    String
+  confidence Float
+  data       Json?
+  createdAt  DateTime @default(now())
+
+  @@index([marketId, createdAt])
+}
+
+model SpeechKeyword {
+  id         String   @id @default(cuid())
+  source     String
+  speaker    String?
+  keyword    String
+  count      Int      @default(1)
+  context    String?
+  detectedAt DateTime @default(now())
+
+  @@index([keyword, detectedAt])
+}
+
+// --------------------------- Admin Logs ------------------------------
+
+model AdminLog {
+  id        String   @id @default(cuid())
+  admin     User     @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  adminId   String
+  action    String
+  target    String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([adminId, createdAt])
+}
