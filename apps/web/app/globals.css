@@ -1,0 +1,79 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 222 47% 5%;
+    --foreground: 210 40% 96%;
+
+    --card: 222 47% 7%;
+    --card-foreground: 210 40% 96%;
+
+    --primary: 245 80% 65%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 217 32% 12%;
+    --secondary-foreground: 210 40% 96%;
+
+    --muted: 217 32% 12%;
+    --muted-foreground: 215 20% 65%;
+
+    --accent: 217 32% 12%;
+    --accent-foreground: 210 40% 96%;
+
+    --destructive: 0 70% 55%;
+    --destructive-foreground: 210 40% 96%;
+
+    --border: 217 32% 18%;
+    --input: 217 32% 18%;
+    --ring: 245 80% 65%;
+
+    --success: 152 65% 50%;
+    --warn: 35 90% 55%;
+    --danger: 0 80% 60%;
+    --yes: 150 80% 50%;
+    --no: 0 80% 60%;
+
+    --radius: 0.7rem;
+  }
+
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "ss01", "cv01", "cv02";
+  }
+  ::selection {
+    background: hsl(var(--primary) / 0.4);
+  }
+}
+
+@layer components {
+  .glass {
+    @apply rounded-2xl border border-white/5 bg-white/5 backdrop-blur-xl;
+  }
+  .glass-strong {
+    @apply rounded-2xl border border-white/10 bg-gradient-to-b from-white/8 to-white/2 backdrop-blur-xl;
+  }
+  .grid-bg {
+    background-image:
+      radial-gradient(50% 35% at 50% 0%, rgba(99, 102, 241, 0.18), transparent 70%),
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: auto, 28px 28px, 28px 28px;
+    background-position: 0 0, -1px -1px, -1px -1px;
+  }
+  .number-mono {
+    font-variant-numeric: tabular-nums;
+  }
+  .skeleton {
+    @apply relative overflow-hidden bg-white/5;
+  }
+  .skeleton::after {
+    content: "";
+    @apply absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/10 to-transparent;
+  }
+}
